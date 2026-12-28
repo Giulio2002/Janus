@@ -33,6 +33,7 @@ def EvexI.vdsts : EvexI XLoc Loc Addr → List (Nat × Nat)
   | .compress _ l (.xmm d) _ _ _ | .expand _ l d _ _ _ | .insert _ l _ d _ _ _ _ _ | .bcast _ _ l d _ _ _
   | .bcastG _ l d _ _ _ | .pmovx _ _ _ l d _ _ _ | .fp _ _ l d _ _ _ _ _ _ => [(d, l)]
   | .extract _ _ c (.xmm d) _ _ _ _ => [(d, c)]
+  | .pmovTrunc f t l (.xmm d) _ _ _ => [(d, if l * t / f = 256 then 256 else 128)]
   | _ => []
 
 /-- A state with its AVX-512 part (`ZMM` bits 511:256, `K0`–`K7`) erased. -/
