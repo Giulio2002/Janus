@@ -317,6 +317,7 @@ def decodeOp (c : Ctx) (mp pp op : Nat) : Option (Instr × Nat) :=
       else if op = 0x56 then (if fpW then vop c (.logic .or) fpw fpw true true c.n else none)
       else if op = 0x57 then (if fpW then vop c (.logic .xor) fpw fpw true true c.n else none)
       else if op = 0xC2 then (if fpW then vfcmp c fpw else none)
+      else if op = 0xC6 then (if fpW then vopI c .shufp fpw fpw true true else none)
       else if pp = 0 then none
       -- 66 0F
       else if op = 0x6F ∨ op = 0x7F then vmov c ed true (op = 0x6F)
@@ -377,9 +378,18 @@ def decodeOp (c : Ctx) (mp pp op : Nat) : Option (Instr × Nat) :=
       else none
   else if mp = 2 then
     if pp = 2 then
-      -- F3 0F38: VPTESTNMB/W (26), VPTESTNMD/Q (27)
+      -- F3 0F38: VPTESTNMB/W (26), VPTESTNMD/Q (27), VPMOVDB/QB/DW/QW/QD (31..35)
       if op = 0x26 then vcmp c (.test true) (if c.w then 16 else 8) 0 c.n
       else if op = 0x27 then vcmp c (.test true) ed ed c.n
+      else if 0x31 ≤ op ∧ op ≤ 0x35 then
+        if c.w then none else
+        let ft : Nat × Nat := if op = 0x31 then (32, 8) else if op = 0x32 then (64, 8)
+          else if op = 0x33 then (32, 16) else if op = 0x34 then (64, 16) else (64, 32)
+        match vl c with
+        | none => none
+        | some l =>
+          if !zOK c || c.v != 0 || c.b || (isMem && c.z) then none else
+          fin (.pmovTrunc ft.1 ft.2 l (scaleX c.md (l * ft.2 / ft.1 / 8) c.rm) c.reg c.k c.z) c.n
       else none
     else if pp ≠ 1 then none
     else if op = 0x00 then vop c .shufb 8 0 true true c.n

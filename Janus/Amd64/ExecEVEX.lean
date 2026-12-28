@@ -265,6 +265,9 @@ def evalOp (o : EOp) (e l d a b : Nat) : Nat :=
     let bits := if m = 4 then 2 else 1
     ofElems 128 m fun j =>
       elem (if j < m / 2 then a else b) 128 (imm / 2 ^ (bits * j) % 2 ^ bits)
+  | .shufp imm =>
+    if e = 32 then ExecAVX.perLane l (fun _ x y => ExecSSE.pimmOp .shufps x y imm) a b
+    else ExecAVX.perLane l (fun j x y => ExecSSE.pimmOp .shufpd x y (imm / 4 ^ j)) a b
   | .clmul imm =>
     ExecAVX.perLane l (fun _ x y => clmulN 64 (elem x 64 (imm % 2)) (elem y 64 (imm / 16 % 2))) a b
 
@@ -458,6 +461,17 @@ def exec (s : State) (next : W64) (pc : Nat) (ea : Addr → Nat) (i : EvexI XLoc
     match rdLow s ea (l * f / t) src with
     | .error f => .error f
     | .ok b => done s next t l d k z (ExecAVX.pmovxV sg f t l b)
+  | .pmovTrunc f t l dst src k z =>
+    let dw := l * t / f
+    let v := ofElems t (l / f) fun i => elem (getZ s l src) f i
+    match dst with
+    | .xmm d =>
+      let wl := if dw = 256 then 256 else 128
+      .ok { setZ s wl d (merge s t dw d k z v) with rip := next }
+    | .mem a =>
+      match stMasked s (ea a) dw t k v true with
+      | .error f => .error f
+      | .ok m => .ok { s with mem := m, rip := next }
   | .fp op w l d s1 src bc rc k z =>
     match rdV s ea l w bc k true src with
     | .error f => .error f

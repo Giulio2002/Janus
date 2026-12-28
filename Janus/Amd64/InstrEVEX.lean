@@ -84,6 +84,9 @@ inductive EOp where
   `src1` for the low half of the chunks and of `src2` for the high half (`sel_j` the 1 or 2 bits
   of `imm8` for chunk `j`). -/
   | shuf128 (imm : Nat)
+  /-- `VSHUFPS` (`e = 32`), `VSHUFPD` (`e = 64`): in each 128-bit lane, low half from `src1` and
+  high half from `src2`, selected by `imm8` (per-lane 2-bit pairs for `VSHUFPD`). -/
+  | shufp (imm : Nat)
   /-- `VPCLMULQDQ` (EVEX and VEX): in each 128-bit lane, the carry-less product of quadword
   `imm8<0>` of `src1` and quadword `imm8<4>` of `src2`. Never masked. -/
   | clmul (imm : Nat)
@@ -164,6 +167,10 @@ inductive EvexI (X L A : Type) where
   | bcastG (e l d src k : Nat) (z : Bool)
   /-- `VPMOVSX` (`signed`) / `VPMOVZX` from `f`-bit to `t`-bit elements (`l/t` of them). -/
   | pmovx (signed : Bool) (f t l d : Nat) (src : X) (k : Nat) (z : Bool)
+  /-- `VPMOVDB`/`VPMOVDW`/`VPMOVQB`/`VPMOVQW`/`VPMOVQD`: truncating down-conversion from `f`-bit
+  to `t`-bit elements (`l/f` of them), to an `xmm`/`ymm` register (bits 511:`l·t/f` zeroed) or
+  to memory (`l·t/(8f)` bytes, `z = false`). -/
+  | pmovTrunc (f t l : Nat) (dst : X) (src k : Nat) (z : Bool)
   /-- `VADDPS/PD`, `VSUBPS/PD`, `VMULPS/PD`, `VDIVPS/PD`, `VMINPS/PD`, `VMAXPS/PD`, `VSQRTPS/PD`
   (`src1` unused) at element width `w`. `rc`: `0` the `MXCSR` rounding with exceptions as usual,
   `1..4` embedded rounding `{rn-sae}`, `{rd-sae}`, `{ru-sae}`, `{rz-sae}`, `5` `{sae}` (both
